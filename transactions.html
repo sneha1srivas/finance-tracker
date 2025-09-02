@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transactions</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .summary { margin: 20px 0; }
+    .summary div { display: inline-block; margin-right: 20px; font-weight: bold; }
+    .bar-charts { display: flex; justify-content: space-between; margin-top: 30px; }
+    .bar-charts canvas { width: 45% !important; height: 250px !important; }
+    .pie-chart { width: 300px !important; height: 300px !important; margin: 20px auto; }
+    .delete-btn {
+      background: red; 
+      color: white; 
+      border: none; 
+      padding: 5px 10px; 
+      cursor: pointer; 
+      border-radius: 5px;
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <h1><span style="display:inline-block; animation:bounce 1s infinite alternate;">💸</span><i>Finance Tracker</i></h1>
+    <style>
+@keyframes bounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(-10px); }
+}
+</style>
+    <ul>
+      <li><a href="dashboard.html">Dashboard</a></li>
+      <li><a href="transactions.html">Transactions</a></li>
+      <li><a href="index.html">Logout</a></li>
+    </ul>
+  </nav>
+
+  <div class="container">
+    <h2 style="font-family:Trebuchet MS, sans-serif"><i><span style="display:inline-block; animation:bounce 1s infinite alternate;">💸</span>Transactions</i></h2>
+    <style>
+@keyframes bounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(-10px); }
+}
+</style>
+
+    <!-- Balance Summary -->
+    <div class="summary">
+      <div>Total Income: <span id="totalIncome">₹0</span></div>
+      <div>Total Expense: <span id="totalExpense">₹0</span></div>
+      <div>Balance: <span id="balance">₹0</span></div>
+    </div>
+
+    <!-- Transaction Table -->
+    <table id="transactionsTable">
+      <thead>
+        <tr>
+          <th>Amount</th>
+          <th>Category</th>
+          <th>Date</th>
+          <th>Type</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <!-- Pie Chart -->
+    <canvas id="categoryChart" class="pie-chart"></canvas>
+
+    <!-- Bar Charts -->
+    <div class="bar-charts">
+      <canvas id="prevMonthChart"></canvas>
+      <canvas id="thisMonthChart"></canvas>
+    </div>
+  </div>
+
+  <script>
+    const tableBody = document.querySelector("#transactionsTable tbody");
+    let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+
+    function updateTransactionsTable() {
+      tableBody.innerHTML = "";
+      if (transactions.length === 0) {
+        tableBody.innerHTML = "<tr><td colspan='5'>No transactions found</td></tr>";
+      } else {
+        transactions.forEach((tx, index) => {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td>₹${tx.amount}</td>
+            <td>${tx.category}</td>
+            <td>${tx.date}</td>
+            <td>${tx.type}</td>
+            <td><button class="delete-btn" onclick="deleteTransaction(${index})">Delete</button></td>
+          `;
+          tableBody.appendChild(row);
+        });
+      }
+      updateSummary();
+      renderCharts();
+    }
+
+    function deleteTransaction(index) {
+      transactions.splice(index, 1);
+      localStorage.setItem("transactions", JSON.stringify(transactions));
+      updateTransactionsTable();
+    }
+
+    function updateSummary() {
+      const income = transactions.filter(t => t.type === "Income")
+                                 .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+      const expense = transactions.filter(t => t.type === "Expense")
+                                  .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+      const balance = income - expense;
+
+      document.getElementById("totalIncome").textContent = `₹${income}`;
+      document.getElementById("totalExpense").textContent = `₹${expense}`;
+      const balanceEl = document.getElementById("balance");
+      balanceEl.textContent = `₹${balance}`;
+      balanceEl.style.color = balance >= 0 ? "green" : "red";
+    }
+
+    function renderCharts() {
+      // Pie Chart - Category Breakdown
+      const categoryTotals = {};
+      transactions.forEach(t => {
+        if (t.type === "Expense") {
+          categoryTotals[t.category] = (categoryTotals[t.category] || 0) + parseFloat(t.amount);
+        }
+      });
+
+      const ctxPie = document.getElementById("categoryChart").getContext("2d");
+      if (window.pieChart) window.pieChart.destroy();
+      window.pieChart = new Chart(ctxPie, {
+        type: "pie",
+        data: {
+          labels: Object.keys(categoryTotals),
+          datasets: [{
+            data: Object.values(categoryTotals),
+            backgroundColor: ["#ff6384", "#36a2eb", "#ffce56", "#8e44ad", "#2ecc71"]
+          }]
+        }
+      });
+
+      // Bar Charts - Income vs Expense (This Month & Previous Month)
+      const now = new Date();
+      const thisMonth = now.getMonth();
+      const prevMonth = thisMonth === 0 ? 11 : thisMonth - 1;
+      const year = now.getFullYear();
+      const prevYear = thisMonth === 0 ? year - 1 : year;
+
+      function calcIncomeExpense(month, year) {
+        let income = 0, expense = 0;
+        transactions.forEach(t => {
+          const txDate = new Date(t.date);
+          if (txDate.getMonth() === month && txDate.getFullYear() === year) {
+            if (t.type === "Income") income += parseFloat(t.amount);
+            else if (t.type === "Expense") expense += parseFloat(t.amount);
+          }
+        });
+        return { income, expense };
+      }
+
+      const thisMonthData = calcIncomeExpense(thisMonth, year);
+      const prevMonthData = calcIncomeExpense(prevMonth, prevYear);
+
+      const ctxPrev = document.getElementById("prevMonthChart").getContext("2d");
+      if (window.prevChart) window.prevChart.destroy();
+      window.prevChart = new Chart(ctxPrev, {
+        type: "bar",
+        data: {
+          labels: ["Previous Month"],
+          datasets: [
+            { label: "Income", data: [prevMonthData.income], backgroundColor: "skyblue" },
+            { label: "Expense", data: [prevMonthData.expense], backgroundColor: "grey" }
+          ]
+        },
+        options: { responsive: true, plugins: { legend: { position: "top" } } }
+      });
+
+      const ctxThis = document.getElementById("thisMonthChart").getContext("2d");
+      if (window.thisChart) window.thisChart.destroy();
+      window.thisChart = new Chart(ctxThis, {
+        type: "bar",
+        data: {
+          labels: ["This Month"],
+          datasets: [
+            { label: "Income", data: [thisMonthData.income], backgroundColor: "skyblue" },
+            { label: "Expense", data: [thisMonthData.expense], backgroundColor: "grey" }
+          ]
+        },
+        options: { responsive: true, plugins: { legend: { position: "top" } } }
+      });
+    }
+
+    updateTransactionsTable();
+  </script>
+</body>
+</html>
