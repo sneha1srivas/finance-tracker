@@ -34,6 +34,7 @@
     <ul>
       <li><a href="dashboard.html">Dashboard</a></li>
       <li><a href="transactions.html">Transactions</a></li>
+      <li><a href="budget.html">Budget</a></li>
       <li><a href="index.html">Logout</a></li>
     </ul>
   </nav>
@@ -53,6 +54,27 @@
       <div>Total Expense: <span id="totalExpense">₹0</span></div>
       <div>Balance: <span id="balance">₹0</span></div>
     </div>
+<div class="filters" style="margin-bottom:20px;">
+  <select id="typeFilter">
+    <option value="All">All Types</option>
+    <option value="Income">Income</option>
+    <option value="Expense">Expense</option>
+  </select>
+
+  <select id="categoryFilter">
+    <option value="All">All Categories</option>
+    <option value="Food">Food</option>
+    <option value="Shopping">Shopping</option>
+    <option value="Travel">Travel</option>
+    <option value="Bills">Bills</option>
+    <option value="Salary">Salary</option>
+  </select>
+
+  <input type="date" id="startDate">
+  <input type="date" id="endDate">
+
+  <input type="text" id="searchInput" placeholder="Search by category or amount">
+</div>
 
     <!-- Transaction Table -->
     <table id="transactionsTable">
@@ -76,11 +98,59 @@
       <canvas id="prevMonthChart"></canvas>
       <canvas id="thisMonthChart"></canvas>
     </div>
-  </div>
+  </div> i haave this right now
+
 
   <script>
     const tableBody = document.querySelector("#transactionsTable tbody");
     let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+    const typeFilterEl = document.getElementById("typeFilter");
+const categoryFilterEl = document.getElementById("categoryFilter");
+const startDateEl = document.getElementById("startDate");
+const endDateEl = document.getElementById("endDate");
+const searchInputEl = document.getElementById("searchInput");
+
+function applyFilters() {
+  let filtered = [...transactions];
+
+  // Filter by type
+  const type = typeFilterEl.value;
+  if (type !== "All") filtered = filtered.filter(tx => tx.type === type);
+
+  // Filter by category
+  const category = categoryFilterEl.value;
+  if (category !== "All") filtered = filtered.filter(tx => tx.category === category);
+
+  // Filter by date range
+  const startDate = startDateEl.value ? new Date(startDateEl.value) : null;
+  const endDate = endDateEl.value ? new Date(endDateEl.value) : null;
+  if (startDate || endDate) {
+    filtered = filtered.filter(tx => {
+      const txDate = new Date(tx.date);
+      if (startDate && txDate < startDate) return false;
+      if (endDate && txDate > endDate) return false;
+      return true;
+    });
+  }
+
+  // Filter by search
+  const keyword = searchInputEl.value.toLowerCase();
+  if (keyword) {
+    filtered = filtered.filter(tx =>
+      tx.category.toLowerCase().includes(keyword) ||
+      tx.amount.toString().includes(keyword)
+    );
+  }
+
+  renderFilteredTransactions(filtered);
+}
+
+// ===== Attach filter event listeners =====
+typeFilterEl.addEventListener("change", applyFilters);
+categoryFilterEl.addEventListener("change", applyFilters);
+startDateEl.addEventListener("change", applyFilters);
+endDateEl.addEventListener("change", applyFilters);
+searchInputEl.addEventListener("input", applyFilters);
 
     function updateTransactionsTable() {
       tableBody.innerHTML = "";
@@ -102,6 +172,37 @@
       updateSummary();
       renderCharts();
     }
+function renderFilteredTransactions(filtered) {
+  tableBody.innerHTML = "";
+  if (filtered.length === 0) {
+    tableBody.innerHTML = "<tr><td colspan='5'>No transactions found</td></tr>";
+  } else {
+    filtered.forEach((tx, index) => {
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <td>₹${tx.amount}</td>
+        <td>${tx.category}</td>
+        <td>${tx.date}</td>
+        <td>${tx.type}</td>
+        <td><button class="delete-btn" onclick="deleteFilteredTransaction(${index}, filtered)">Delete</button></td>
+      `;
+      tableBody.appendChild(row);
+    });
+  }
+  updateSummary(); // summary still based on all transactions
+  renderCharts();
+}
+
+// Handle delete in filtered view
+function deleteFilteredTransaction(index, filteredArray) {
+  const tx = filteredArray[index];
+  const originalIndex = transactions.findIndex(t => t === tx);
+  if (originalIndex !== -1) {
+    transactions.splice(originalIndex, 1);
+    localStorage.setItem("transactions", JSON.stringify(transactions));
+    applyFilters();
+  }
+}
 
     function deleteTransaction(index) {
       transactions.splice(index, 1);

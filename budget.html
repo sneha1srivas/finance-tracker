@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Savings & Budget</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <h1><i><span style="display:inline-block; animation:bounce 1s infinite alternate;">💸</span> Finance Tracker</i></h1>
+    <ul>
+      <li><a href="dashboard.html">Dashboard</a></li>
+      <li><a href="transactions.html">Transactions</a></li>
+      <li><a href="budget.html">Budget</a></li>
+      <li><a href="index.html">Logout</a></li>
+    </ul>
+  </nav>
+
+  <!-- Main Container -->
+  <div class="container">
+
+    <!-- ===== Savings Goal Section ===== -->
+    <div id="savings-goal" class="dashboard-section card">
+      <h3>Savings Goal</h3>
+      <p>Goal: ₹<span id="goal-amount">10000</span></p>
+      <p>Saved: ₹<span id="saved-amount">0</span> (<span id="goal-percent">0</span>%)</p>
+      <div class="progress-bar">
+        <div id="goal-progress" class="progress" style="width:0%"></div>
+      </div>
+
+      <!-- Input to set new goal -->
+      <div class="set-goal">
+        <input type="number" id="new-goal" placeholder="Enter new savings goal">
+        <button id="set-goal-btn" class="btn primary">Set Goal</button>
+      </div>
+    </div>
+
+    <!-- ===== Category-wise Budget Section ===== -->
+    <div id="category-budget" class="dashboard-section card">
+      <h3>Category Budget</h3>
+
+      <div class="category-item" data-category="Food">
+        <p>Food: ₹<span class="spent">0</span> / ₹<span class="limit">5000</span> (<span class="percent">0</span>%)</p>
+        <div class="progress-bar">
+          <div class="progress" style="width:0%; background-color: green;"></div>
+        </div>
+        <input type="number" class="new-limit" placeholder="Set new limit">
+        <button class="set-limit-btn btn primary">Set</button>
+      </div>
+
+      <div class="category-item" data-category="Shopping">
+        <p>Shopping: ₹<span class="spent">0</span> / ₹<span class="limit">5000</span> (<span class="percent">0</span>%)</p>
+        <div class="progress-bar">
+          <div class="progress" style="width:0%; background-color: green;"></div>
+        </div>
+        <input type="number" class="new-limit" placeholder="Set new limit">
+        <button class="set-limit-btn btn primary">Set</button>
+      </div>
+
+      <div class="category-item" data-category="Travel">
+        <p>Travel: ₹<span class="spent">0</span> / ₹<span class="limit">3000</span> (<span class="percent">0</span>%)</p>
+        <div class="progress-bar">
+          <div class="progress" style="width:0%; background-color: green;"></div>
+        </div>
+        <input type="number" class="new-limit" placeholder="Set new limit">
+        <button class="set-limit-btn btn primary">Set</button>
+      </div>
+
+      <div class="category-item" data-category="Bills">
+        <p>Bills: ₹<span class="spent">0</span> / ₹<span class="limit">4000</span> (<span class="percent">0</span>%)</p>
+        <div class="progress-bar">
+          <div class="progress" style="width:0%; background-color: green;"></div>
+        </div>
+        <input type="number" class="new-limit" placeholder="Set new limit">
+        <button class="set-limit-btn btn primary">Set</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Warning Popup -->
+  <div id="expense-warning" class="popup">
+    <p>⚠️ Warning! Your total expenses have exceeded your savings goal!</p>
+    <button id="close-popup">OK</button>
+  </div>
+
+  <!-- JS Script -->
+  <script>
+    // ===== Savings Goal =====
+    let goalAmount = parseFloat(localStorage.getItem("savingsGoal")) || 10000;
+
+    const goalAmountEl = document.getElementById("goal-amount");
+    const savedAmountEl = document.getElementById("saved-amount");
+    const goalPercentEl = document.getElementById("goal-percent");
+    const goalProgressEl = document.getElementById("goal-progress");
+
+    // ===== Category Budget =====
+    const categories = [
+      { name: "Food", limit: 5000, spent: 0 },
+      { name: "Shopping", limit: 5000, spent: 0 },
+      { name: "Travel", limit: 3000, spent: 0 },
+      { name: "Bills", limit: 4000, spent: 0 }
+    ];
+
+    const categoryItems = document.querySelectorAll("#category-budget .category-item");
+
+    function updateDashboard() {
+      const transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+      categories.forEach(c => c.spent = 0);
+
+      let totalSaved = 0;
+      let totalExpenses = 0;
+
+      transactions.forEach(tx => {
+        const amount = parseFloat(tx.amount);
+        if (tx.type === "Income") totalSaved += amount;
+        if (tx.type === "Expense") {
+          totalSaved -= amount;
+          totalExpenses += amount;
+          const category = categories.find(c => c.name === tx.category);
+          if (category) category.spent += amount;
+        }
+      });
+
+      // Savings Goal
+      savedAmountEl.textContent = totalSaved;
+      let percent = Math.round((totalSaved / goalAmount) * 100);
+      percent = percent > 100 ? 100 : percent;
+      goalPercentEl.textContent = percent;
+      goalProgressEl.style.width = percent + "%";
+
+      // Category Budget
+      categoryItems.forEach(item => {
+        const catName = item.getAttribute("data-category");
+        const category = categories.find(c => c.name === catName);
+        const spentEl = item.querySelector(".spent");
+        const percentEl = item.querySelector(".percent");
+        const progressEl = item.querySelector(".progress");
+
+        spentEl.textContent = category.spent;
+        let catPercent = Math.round((category.spent / category.limit) * 100);
+        catPercent = catPercent > 100 ? 100 : catPercent;
+        percentEl.textContent = catPercent;
+        progressEl.style.width = catPercent + "%";
+
+        if (catPercent > 100) progressEl.style.backgroundColor = "red";
+        else if (catPercent > 70) progressEl.style.backgroundColor = "orange";
+        else progressEl.style.backgroundColor = "green";
+      });
+
+      // Show popup if expenses > savings goal
+      if(totalExpenses > goalAmount){
+        const popup = document.getElementById("expense-warning");
+        popup.style.display = "block";
+        const audio = new Audio("alert.mp3"); // Add alert.mp3 in project folder
+        audio.play();
+      }
+    }
+
+    updateDashboard();
+
+    // ===== Set Savings Goal =====
+    document.getElementById("set-goal-btn").addEventListener("click", () => {
+      const newGoal = parseFloat(document.getElementById("new-goal").value);
+      if(!isNaN(newGoal) && newGoal > 0){
+        goalAmount = newGoal;
+        localStorage.setItem("savingsGoal", goalAmount);
+        goalAmountEl.textContent = goalAmount;
+        updateDashboard();
+        document.getElementById("new-goal").value = "";
+        alert("✅ Savings Goal Updated!");
+      } else {
+        alert("❌ Enter a valid number!");
+      }
+    });
+
+    // ===== Set Category Budget Limits =====
+    categoryItems.forEach(item => {
+      const setBtn = item.querySelector(".set-limit-btn");
+      const input = item.querySelector(".new-limit");
+      const categoryName = item.getAttribute("data-category");
+
+      setBtn.addEventListener("click", () => {
+        const newLimit = parseFloat(input.value);
+        if(!isNaN(newLimit) && newLimit > 0){
+          const category = categories.find(c => c.name === categoryName);
+          category.limit = newLimit;
+          item.querySelector(".limit").textContent = newLimit;
+          updateDashboard();
+          input.value = "";
+          alert(`✅ ${categoryName} budget updated!`);
+        } else {
+          alert("❌ Enter a valid number!");
+        }
+      });
+    });
+
+    // ===== Close popup =====
+    document.getElementById("close-popup").addEventListener("click", () => {
+      document.getElementById("expense-warning").style.display = "none";
+    });
+
+  </script>
+
+</body>
+</html>

@@ -18,6 +18,7 @@
     <ul>
       <li><a href="dashboard.html">Dashboard</a></li>
       <li><a href="transactions.html">Transactions</a></li>
+      <li><a href="budget.html">Budget</a></li>
       <li><a href="index.html">Logout</a></li>
     </ul>
   </nav>
@@ -58,27 +59,57 @@
     </form>
   </div>
 
+  </div>
+</div>
+<!-- Warning Popup -->
+<div id="expense-warning" class="popup">
+  <p>⚠️ Warning! Your total expenses have exceeded your savings goal!</p>
+  <button id="close-popup">OK</button>
+</div>
+
   <script>
-    const transactionForm = document.getElementById("transactionForm");
+   transactionForm.addEventListener("submit", (e) => {
+  e.preventDefault();
 
-    transactionForm.addEventListener("submit", (e) => {
-      e.preventDefault();
+  const transaction = {
+    amount: parseFloat(document.getElementById("amount").value),
+    category: document.getElementById("category").value,
+    date: document.getElementById("date").value,
+    type: document.getElementById("type").value,
+  };
 
-      const transaction = {
-        amount: document.getElementById("amount").value,
-        category: document.getElementById("category").value,
-        date: document.getElementById("date").value,
-        type: document.getElementById("type").value,
-      };
+  // Save in localStorage
+  let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+  transactions.push(transaction);
+  localStorage.setItem("transactions", JSON.stringify(transactions));
 
-      // Save in localStorage
-      let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
-      transactions.push(transaction);
-      localStorage.setItem("transactions", JSON.stringify(transactions));
+  alert("✅ Transaction Added!");
+  transactionForm.reset();
 
-      alert("✅ Transaction Added!");
-      transactionForm.reset();
-    });
+  // ===== Check if total expenses exceed savings goal =====
+  const savingsGoal = parseFloat(localStorage.getItem("savingsGoal")) || 10000;
+  let totalExpenses = transactions
+    .filter(tx => tx.type === "Expense")
+    .reduce((sum, tx) => sum + parseFloat(tx.amount), 0);
+
+  if (totalExpenses > savingsGoal) {
+    const popup = document.getElementById("expense-warning");
+    popup.style.display = "flex"; // show popup at center
+    const audio = new Audio("alert.mp3"); // make sure you have this file
+    audio.play();
+  }
+});
+
+// ===== Close popup =====
+document.getElementById("close-popup").addEventListener("click", () => {
+  document.getElementById("expense-warning").style.display = "none";
+});
+
+
   </script>
+  
+
+
+
 </body>
-</html>
+</html> 
